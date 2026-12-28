@@ -1,16 +1,16 @@
 /* 웹사이트용 연결 : 로그인 없이 방 주소만으로 잇는다.
    무료 공용 중계 서버(MQTT) 여러 곳에 함께 붙어 하나가 끊겨도 이어지고, 내용은 방 주소에 든 열쇠로 잠가서 보낸다. */
 window.crownNet=(()=>{
-const HOSTS=window.CROWN_HOSTS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt','wss://test.mosquitto.org:8081/mqtt'],AB='abcdefghjkmnpqrstuvwxyz23456789',
+const HOSTS=window.CROWN_HOSTS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://public:public@public.cloud.shiftr.io:443/'],AB='abcdefghjkmnpqrstuvwxyz23456789',
  rnd=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>AB[b%AB.length]).join(''),enc=new TextEncoder,dec=new TextDecoder,LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 const okc=c=>typeof c==='string'&&/^[a-z0-9]{12}$/.test(c),inUrl=()=>{const c=location.hash.slice(1);return okc(c)?c:null},me=rnd(10);
 let code=inUrl()||(okc(LS.get('crown-room'))?LS.get('crown-room'):null),key=null,topic='',links=[],seq=Date.now(),up=null,peers=new Map,pres={},doc=null,docCb=[],peerCb=[],stateCb=null,lastSay=0,opened=null;
 const owns=()=>!!(code&&LS.get('crown-own')===code);
 /* 아주 작은 MQTT 3.1.1 */
 const str=s=>{const b=enc.encode(s);return[b.length>>8,b.length&255,...b]},len=n=>{const o=[];do{let b=n%128;n=Math.floor(n/128);o.push(n?b|128:b)}while(n);return o},pkt=(h,...parts)=>{const n=parts.reduce((a,p)=>a+p.length,0),L=len(n),u=new Uint8Array(1+L.length+n);u[0]=h;u.set(L,1);let i=1+L.length;for(const p of parts){u.set(p,i);i+=p.length}return u};
-function link(url){const l={url,ok:false,t:0,wait:1500,n:0};let ws,buf=new Uint8Array(0),ping;l.send=u=>{if(l.ok&&ws.readyState===1)ws.send(u)};l.close=()=>{l.dead=true;clearInterval(ping);clearTimeout(l.t);try{l.ok&&ws.send(pkt(0xE0));ws.close()}catch{}};
+function link(url){const U=new URL(url),au=U.username?[...str(U.username),...str(U.password)]:[];U.username=U.password='';url=U.href;const l={url,ok:false,t:0,wait:1500,n:0};let ws,buf=new Uint8Array(0),ping;l.send=u=>{if(l.ok&&ws.readyState===1)ws.send(u)};l.close=()=>{l.dead=true;clearInterval(ping);clearTimeout(l.t);try{l.ok&&ws.send(pkt(0xE0));ws.close()}catch{}};
  l.open=()=>{if(l.dead)return;clearTimeout(l.t);buf=new Uint8Array(0);try{ws=new WebSocket(url,'mqtt')}catch{return again()}const w=ws;w.binaryType='arraybuffer';const late=setTimeout(()=>{if(!l.ok)w.close()},12000);
-  w.onopen=async()=>{const will=await seal({k:'b'});if(w.readyState!==1)return;w.send(pkt(0x10,str('MQTT'),[4,0b00000110,0,120],str('crown'+me),str(topic),[will.length>>8,will.length&255],will))};
+  w.onopen=async()=>{const will=await seal({k:'b'});if(w.readyState!==1)return;w.send(pkt(0x10,str('MQTT'),[4,au.length?0b11000110:0b00000110,0,120],str('crown'+me),str(topic),[will.length>>8,will.length&255],will,au))};
   w.onmessage=e=>{const a=new Uint8Array(e.data),b=new Uint8Array(buf.length+a.length);b.set(buf);b.set(a,buf.length);buf=b;for(;;){if(buf.length<2)return;let n=0,m=1,i=1,c;do{if(i>=buf.length)return;c=buf[i++];n+=(c&127)*m;m*=128}while(c&128);if(n>4e5){w.close();return}if(buf.length<i+n)return;const h=buf[0],p=buf.slice(i,i+n);buf=buf.slice(i+n);on(h,p)}};
   w.onclose=()=>{clearTimeout(late);clearInterval(ping);if(w!==ws)return;const was=l.ok;l.ok=false;if(was)status();again()};w.onerror=()=>{};
   const on=(h,p)=>{const t=h>>4;if(t===2){if(p[1]){w.close();return}w.send(pkt(0x82,[0,1],str(topic),[0]))}else if(t===9){if(p[2]===128){w.close();return}l.ok=true;l.wait=1500;clearInterval(ping);ping=setInterval(()=>l.send(pkt(0xC0)),45000);status();hello(true)}else if(t===3){const n=p[0]<<8|p[1];open(p.slice(2+n+((h>>1&3)?2:0)),l)}}};
