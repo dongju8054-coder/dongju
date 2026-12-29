@@ -93,7 +93,6 @@ const snd=(()=>{let c,out,nb,on=true,last={};const init=()=>{if(c)return c.resum
  whoosh(){const t=ok('wh',.12);if(t)noise(t,'bandpass',500,2,.12,.12,.5,1300)},
  rumble(){const t=ok('ru',.5);if(!t)return;noise(t,'lowpass',150,1,.35,.55,1.700,55);noise(t+.5,'lowpass',210,1,.12,.3,1.200,60)},
  thunder(big){const t=ok('tn',.1);if(!t)return;noise(t,'highpass',2400,1,.001,.34,.09);noise(t,'bandpass',900,1,.002,.42,.3,200);osc(t,'sine',74,.004,big?.8:.6,big?1.500:.95,26);noise(t+.05,'lowpass',420,1,.02,big?.7:.5,big?2.100:1.350,60)},
- bell(){const t=ok('be',.3);if(!t)return;for(const[f,p,d]of[[523,.2,1.400],[784,.13,1.100],[1319,.06,.8]])osc(t,'sine',f,.004,p,d)},
  cheer(){const t=ok('ch',1);if(!t)return;for(let i=0;i<14;i++){const s=rand(0,.5),f=rand(300,620);noise(t+s,'bandpass',f,5,.09,.1,rand(.4,.8),f*1.350)}},
  fall(){const t=ok('fa',1);if(!t)return;osc(t,'sine',92,.01,.5,.9,38);osc(t+.42,'sine',78,.01,.5,1.100,34)},
  build(){const t=ok('bu',.05);if(!t)return;for(const s of[0,.13])noise(t+s,'bandpass',rand(900,1400),6,.001,.2,.07)},

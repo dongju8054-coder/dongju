@@ -37,7 +37,7 @@ coast:"M1129 422L1126 407L1121 400L1115 395L1103 383L1096 379L1093 371L1088 365L
 /* 규칙 엔진: 화면과 무관하게 돌아간다. 숫자를 바꾸고 싶으면 RULE 과 UNIT 만 고치면 된다. */
 const UNIT=[ /* 5명 단위. prey: 1.5배로 이기는 상대 */
  {n:'창병',gold:5,wood:0,iron:0,pow:1,prey:2},{n:'궁수',gold:5,wood:3,iron:0,pow:1,prey:0},{n:'기사',gold:10,wood:0,iron:4,pow:2.2,prey:1}];
-const RULE={batch:5,edge:.5,wall:[10,15,20,30],wallPow:12,man:2,wallMax:4,wallBow:1.5,charge:1.25,dev:20,devGain:3,devMax:3,spy:3,upkeep:15,adminFree:6,castle:[8,3,2],start:[30,8,6],army:[13,8,4],win:12,last:40,luck:.1,remnant:.25,boom:5,bolt:15,boltWait:3,boltP:.6,boltUp:.15,boltBig:.12,bidMin:20,bidFee:.2,mercGap:6,hero:.3,home:.2,keep:5,pactMin:4,pactRest:4,offerGap:4,ward:12,wardT:4,wardRest:3};
+const RULE={batch:5,edge:.5,wall:[10,15,20,30],wallPow:12,man:2,wallMax:4,wallBow:1.5,charge:1.25,dev:20,devGain:3,devMax:3,spy:3,upkeep:15,adminFree:6,castle:[8,3,2],start:[30,8,6],army:[13,8,4],win:12,last:40,luck:.1,remnant:.25,boom:5,bolt:15,boltWait:3,boltP:.6,boltUp:.15,boltBig:.12,bidMin:20,bidFee:.2,mercGap:6,hero:.3,home:.2,keep:5};
 const BANDS=[{n:'적음',max:10,mid:6},{n:'제법',max:25,mid:17},{n:'많음',max:50,mid:36},{n:'대군',max:1e9,mid:66}];
 /* 영지별 산출: 금화, 목재, 철 */
 const YIELD=[[3,0,2],[3,1,0],[3,1,0],[3,1,0],[3,1,1],[4,0,1],[3,1,0],[5,0,0],[2,0,3],[2,3,0],[3,0,3],[6,0,0],[3,1,0],[4,0,1],[5,0,0],[3,1,0],[2,0,3],[3,1,0],[4,1,0],[4,0,1],[5,0,0],[4,1,0],[3,0,1],[5,0,0],[2,3,0],[2,3,0],[3,1,1],[4,0,1],[3,1,0],[2,3,0]];
@@ -69,9 +69,8 @@ function newGame(seed,types,human=true,goal='mid'){setGoal({},goal);
  types.forEach((type,i)=>{G.lords.push({type,res:RULE.start.slice(),alive:true,mind:{hate:types.map(()=>0),tired:types.map(()=>0),fail:{},war:-1}});Object.assign(G.lands[seats[i]],{o:i,a:RULE.army.slice(),castle:true})});freshen(G);heroes(G);return G}
 function freshen(G){for(const L of G.lands)L.k=.8+rnd(G)*.45}
 const own=(G,i)=>G.lands.map((L,k)=>L.o===i?k:-1).filter(k=>k>=0),pactOf=(G,a,b)=>G.pacts.find(p=>(p.a===a&&p.b===b)||(p.a===b&&p.b===a)),alive=G=>G.lords.filter(l=>l.alive).length;
-/* 협정은 군주가 넷 이상 남았을 때만, 한 사람이 하나씩, 끝나면 몇 턴 쉰다 */
-const pactLimit=G=>alive(G)>=RULE.pactMin?1:0,pactCount=(G,i)=>G.pacts.filter(p=>p.a===i||p.b===i).length,pactRest=(G,i)=>Math.max(0,(G.lords[i].pactAt||0)-G.turn);
-function canPact(G,a,b){return G.lords[a].alive&&G.lords[b].alive&&!pactOf(G,a,b)&&pactCount(G,a)<pactLimit(G)&&pactCount(G,b)<pactLimit(G)&&!pactRest(G,a)&&!pactRest(G,b)}
+const pactLimit=G=>{const n=alive(G);return n>=5?2:n>=3?1:0},pactCount=(G,i)=>G.pacts.filter(p=>p.a===i||p.b===i).length;
+function canPact(G,a,b){return G.lords[a].alive&&G.lords[b].alive&&!pactOf(G,a,b)&&pactCount(G,a)<pactLimit(G)&&pactCount(G,b)<pactLimit(G)}
 /* 개발은 금화 +3 과, 그 땅에서 나는 자원 +1 */
 function yieldOf(k,L){const y=YIELD[k].slice();if(L.castle)for(let i=0;i<3;i++)y[i]+=RULE.castle[i];y[0]+=(L.d||0)*RULE.devGain;if(L.d){if(YIELD[k][1])y[1]+=L.d;if(YIELD[k][2])y[2]+=L.d}return L.b?y.map(v=>v*2):y}
 function budget(G,i){const s=[0,0,0];let t=0,n=0,m=0;G.lands.forEach((L,k)=>{if(L.o!==i)return;n++;yieldOf(k,L).forEach((v,j)=>s[j]+=v);m+=tot(L.a);t+=tot(L.a)+L.a[2]});
@@ -95,7 +94,7 @@ function price(G,i,j,turns){const P=TYPES[G.lords[i].type],m=G.lords[i].mind,nj=
 function answer(G,i,j,pay,turns){if(pactLimit(G)===0)return'two';if(!canPact(G,i,j))return'limit';if(own(G,j).length>=RULE.win-2)return'crown';if(-pay>G.lords[i].res[0])return'poor';const p=price(G,i,j,turns);return pay>=p?'ok':pay>=p-6?'near':'no'}
 function seal(G,a,b,pay,turns){G.lords[a].res[0]-=pay;G.lords[b].res[0]+=pay;G.pacts.push({a,b,pay,until:G.turn+turns-1})}
 const wallCost=w=>RULE.wall[Math.min(w,RULE.wall.length-1)];
-const blank=()=>({recruit:{},wall:{},dev:{},move:[],spyCost:0,bolt:null,ward:null,bid:null,hero:null});
+const blank=()=>({recruit:{},wall:{},dev:{},move:[],spyCost:0,bolt:null,bid:null,hero:null});
 /* 영웅: 섬 전체에 한 명. 함께 싸우는 군대가 강해지고, 그 싸움에서 지면 이긴 쪽이 데려간다 */
 const far=(G,k)=>{const D={[k]:0},q=[k];for(const x of q)for(const y of ADJ[x])if(D[y]==null){D[y]=D[x]+1;q.push(y)}return D},
  /* 처음에는 모든 성에서 고르게 먼 땅에 선다 */
@@ -110,11 +109,9 @@ const BANDS4=[{m:[.45,.35,.2],s:1},{m:[.2,.65,.15],s:1},{m:[.25,.15,.6],s:.7},{m
 function newMerc(G){let id=Math.floor(rnd(G)*4);if(id===G.mercLast)id=(id+1)%4;G.mercLast=id;const b=BANDS4[id],N=Math.min(100,20+G.turn*1.5)*b.s*(.9+rnd(G)*.2);return{id,n:b.m.map(v=>Math.round(N*v))}}
 /* 벼락 기원: 확률로 떨어져 그 땅 병사의 몇 할을 한 번에 없앤다. 빗나갈수록 다음 확률이 오른다 */
 const boltP=(G,i)=>Math.min(.95,RULE.boltP+RULE.boltUp*(G.lords[i].pray||0)),canBolt=(G,i,k)=>!!G.lands[k]&&G.lands[k].o>=0&&G.lands[k].o!==i&&!pactOf(G,i,G.lands[k].o)&&ADJ[k].some(a=>G.lands[a].o===i)&&G.turn>=(G.lords[i].boltAt||0);
-/* 벼락막이: 내 땅 한 곳을 몇 턴 동안 벼락에서 지킨다. 남에게는 보이지 않는다 */
-const wardLeft=(G,i,k)=>{const w=G.lords[i].ward;return w&&w.k===k&&G.lands[k].o===i?Math.max(0,w.until-G.turn+1):0},wardWait=(G,i)=>Math.max(0,(G.lords[i].wardAt||0)-G.turn),canWard=(G,i,k)=>!!G.lands[k]&&G.lands[k].o===i&&!wardWait(G,i);
 /* 벼락을 맞은 땅에서 떠나는 군대도 같은 비율로 준다 */
 const scorch=(a,was,dead)=>a.map((n,j)=>was[j]?Math.round(n*(was[j]-dead[j])/was[j]):0);
-function orderCost(o,L){const c=[0,0,0];for(const k in o.recruit)o.recruit[k].forEach((n,i)=>{c[0]+=n*UNIT[i].gold;c[1]+=n*UNIT[i].wood;c[2]+=n*UNIT[i].iron});for(const k in o.wall)c[0]+=wallCost(L[k].w);c[0]+=Object.keys(o.dev).length*RULE.dev+(o.spyCost||0)+(o.bolt!=null?RULE.bolt:0)+(o.ward!=null?RULE.ward:0)+(o.bid?o.bid.g:0);return c}
+function orderCost(o,L){const c=[0,0,0];for(const k in o.recruit)o.recruit[k].forEach((n,i)=>{c[0]+=n*UNIT[i].gold;c[1]+=n*UNIT[i].wood;c[2]+=n*UNIT[i].iron});for(const k in o.wall)c[0]+=wallCost(L[k].w);c[0]+=Object.keys(o.dev).length*RULE.dev+(o.spyCost||0)+(o.bolt!=null?RULE.bolt:0)+(o.bid?o.bid.g:0);return c}
 /* 내 땅으로만 이어지는 길의 다음 한 걸음 */
 function stepTo(G,i,from,to){const seen={[to]:null},q=[to];while(q.length){const x=q.shift();for(const y of ADJ[x])if(!(y in seen)&&G.lands[y].o===i){seen[y]=x;if(y===from)return x;q.push(y)}}return null}
 
@@ -127,7 +124,7 @@ function duel(a,d,w,ra,rd,field){const ma=mix(a),md=mix(d),A=force(a,md)*ra,D=(f
  let ka=Z(),kd=Z();if(win){ka=left(a,A?D/A:0,md);if(!tot(ka))ka[a.indexOf(Math.max(...a))]=1}else kd=left(d,D?A/D:0,ma);return{win,ka,kd,r:win?0:D?A/D:1}}
 
 /* 판단 수치: 컴퓨터끼리 수천 판 붙여 고른 값 */
-const AI={pad:5.196,padT:0.603,unsure:0.35,caut:0.68,fear:0.671,neu:1.5,war:1.45,oth:0.703,fail:0.37,inv:0.9,invT:40,mil:0.386,par:4.876,parT:0.789,def:3.18,over:1.15,tired:1.5,stay:0,lost:0.45,lead:0.45,hub:0.6,spyq:0.7,castle:1.21,bolt:38,ward:34};
+const AI={pad:5.196,padT:0.603,unsure:0.35,caut:0.68,fear:0.671,neu:1.5,war:1.45,oth:0.703,fail:0.37,inv:0.9,invT:40,mil:0.386,par:4.876,parT:0.789,def:3.18,over:1.15,tired:1.5,stay:0,lost:0.45,lead:0.45,hub:0.6,spyq:0.7,castle:1.21,bolt:38};
 /* ---- 컴퓨터 군주 ----
    1) 누구와 싸울지 매 턴 다시 따진다: 약해진 나라, 앞서가는 나라, 원한, 같은 상대만 치는 피로
    2) 수비는 위협만큼만 남기고, 나머지는 노리는 땅 앞에 모은다
@@ -154,9 +151,7 @@ function plan(G,me){const P=TYPES[G.lords[me].type],O=blank(),L=G.lands,mine=own
   if(odds(all,g,mg,pad)<1){if(!wish||c.s>wish.s)wish={...c,g,src:src[0]};continue}
   const f=Math.min(1,AI.over/odds(all,g,mg,pad));for(const j of src){const a=free[j].map(x=>Math.min(x,Math.ceil(x*f)));if(tot(a)>0){O.move.push({f:j,t:c.k,a});add(free[j],a,-1)}}hits++}
  /* 벼락 기원: 병사가 몰려 있다고 믿는 곳에. 이번에 칠 땅이면 더 좋다 */
- if(res[0]>=RULE.bolt+8&&G.turn>=(G.lords[me].boltAt||0)&&rnd(G)<.6){let b=null;for(const k of new Set(mine.flatMap(k=>ADJ[k]))){if(!canBolt(G,me,k)||m.dud&&m.dud.k===k&&G.turn<m.dud.t)continue;const n=tot(guess(G,me,k).a)*(O.move.some(m=>m.t===k)?1.35:1);if(n>=AI.bolt&&(!b||n>b.n))b={k,n}}if(b){O.bolt=b.k;res[0]-=RULE.bolt}}
- /* 벼락막이: 병사가 몰린 국경 땅에. 늘 가장 큰 곳만 고르면 읽히니 가끔 둘째도 고른다 */
- if(res[0]>=RULE.ward+10&&!wardWait(G,me)&&rnd(G)<.3){const c=mine.filter(k=>tot(L[k].a)>=AI.ward&&ADJ[k].some(j=>L[j].o>=0&&foe(j))).sort((a,b)=>tot(L[b].a)-tot(L[a].a));if(c.length){O.ward=c[c.length>1&&rnd(G)<.25?1:0];res[0]-=RULE.ward}}
+ if(res[0]>=RULE.bolt+8&&G.turn>=(G.lords[me].boltAt||0)&&rnd(G)<.6){let b=null;for(const k of new Set(mine.flatMap(k=>ADJ[k]))){if(!canBolt(G,me,k))continue;const n=tot(guess(G,me,k).a)*(O.move.some(m=>m.t===k)?1.35:1);if(n>=AI.bolt&&(!b||n>b.n))b={k,n}}if(b){O.bolt=b.k;res[0]-=RULE.bolt}}
  /* 집결: 노리는 땅 앞으로 */
  const front=wish?wish.src:mine.slice().sort((a,b)=>threat[b]-threat[a])[0];
  {const h=G.hero;if(h&&h.o===me){const A=O.move.filter(m=>m.f===h.k&&L[m.t].o!==me).sort((a,b)=>worth(G,me,b.t)+(L[b.t].o>=0?8:0)-worth(G,me,a.t)-(L[a.t].o>=0?8:0))[0];if(A)O.hero=A.t;else{const b=O.move.filter(m=>L[m.t].o>=0).sort((a,b)=>raw(b.a)-raw(a.a))[0];O.hero=heroHop(G,me,b?b.f:front)}}}
@@ -169,10 +164,9 @@ function plan(G,me){const P=TYPES[G.lords[me].type],O=blank(),L=G.lands,mine=own
   else if((r-=w[1])<0){O.wall[wl]=1;res[0]-=wallCost(L[wl].w)}else{if(res[0]<RULE.dev)break;O.dev[dl]=1;res[0]-=RULE.dev}}
  return O}
 
-function resolve(G,orders){heroes(G);const ev=[],L=G.lands,T=G.turn,was0=alive(G);G.log=ev;const h=G.hero,join=(i,k)=>{if(h.o!==i)ev.push({c:'hero',i,o:h.o,k});h.o=i;h.k=k};
- orders.forEach((o,i)=>{if(!o||!G.lords[i].alive||o.ward==null)return;if(!canWard(G,i,o.ward)){o.ward=null;return}G.lords[i].ward={k:o.ward,until:T+RULE.wardT-1};G.lords[i].wardAt=T+RULE.wardT+RULE.wardRest});
+function resolve(G,orders){heroes(G);const ev=[],L=G.lands,T=G.turn;G.log=ev;const h=G.hero,join=(i,k)=>{if(h.o!==i)ev.push({c:'hero',i,o:h.o,k});h.o=i;h.k=k};
  /* 벼락은 군대가 떠나기 전에 떨어진다 */
- const burnt={};orders.forEach((o,i)=>{if(!o||!G.lords[i].alive||o.bolt==null)return;const k=o.bolt;if(!canBolt(G,i,k)){o.bolt=null;return}const l=G.lords[i],X=L[k],wd=wardLeft(G,X.o,k)>0;if(wd){l.boltAt=T+RULE.boltWait;l.mind.dud={k,t:T+RULE.wardT};G.lords[X.o].mind.hate[i]+=.6;ev.push({c:'bolt',k,o:X.o,by:i,hit:0,ward:1,was:X.a.slice(),dead:Z(),n:0,from:tot(X.a)});return}const hit=rnd(G)<boltP(G,i),big=hit&&rnd(G)<RULE.boltBig;l.boltAt=T+RULE.boltWait;l.pray=hit?0:(l.pray||0)+1;const was=X.a.slice(),f=big?.6+rnd(G)*.15:.3+rnd(G)*.2,dead=was.map(v=>hit?Math.min(v,Math.floor(v*f+rnd(G))):0);add(X.a,dead,-1);if(hit){(burnt[k]??=[]).push([was,dead]);G.lords[X.o].mind.hate[i]+=1.2}ev.push({c:'bolt',k,o:X.o,by:i,hit:big?2:hit?1:0,was,dead,n:tot(dead),from:tot(was)})});
+ const burnt={};orders.forEach((o,i)=>{if(!o||!G.lords[i].alive||o.bolt==null)return;const k=o.bolt;if(!canBolt(G,i,k)){o.bolt=null;return}const l=G.lords[i],X=L[k],hit=rnd(G)<boltP(G,i),big=hit&&rnd(G)<RULE.boltBig;l.boltAt=T+RULE.boltWait;l.pray=hit?0:(l.pray||0)+1;const was=X.a.slice(),f=big?.6+rnd(G)*.15:.3+rnd(G)*.2,dead=was.map(v=>hit?Math.min(v,Math.floor(v*f+rnd(G))):0);add(X.a,dead,-1);if(hit){(burnt[k]??=[]).push([was,dead]);G.lords[X.o].mind.hate[i]+=1.2}ev.push({c:'bolt',k,o:X.o,by:i,hit:big?2:hit?1:0,was,dead,n:tot(dead),from:tot(was)})});
  orders.forEach((o,i)=>{if(!o||!G.lords[i].alive)return;if(o.bid&&(!G.merc||!(o.bid.g>=RULE.bidMin)))o.bid=null;for(const k in o.wall)o.wall[k]=1;const c=orderCost(o,L);if(i===0&&G.human)c[0]-=o.spyCost||0;c.forEach((v,j)=>G.lords[i].res[j]-=v);
   o.move=o.move.filter(m=>L[m.f].o===i&&ADJ[m.f].includes(m.t)&&!(L[m.t].o>=0&&pactOf(G,i,L[m.t].o)));for(const m of o.move){for(const q of burnt[m.f]||[])m.a=scorch(m.a,...q);m.a=m.a.map((n,j)=>Math.min(n,L[m.f].a[j]));add(L[m.f].a,m.a,-1);m.i=i}
   for(const k in o.recruit)if(L[k].o===i)add(L[k].a,o.recruit[k],RULE.batch);for(const k in o.wall)if(L[k].o===i)L[k].w=Math.min(RULE.wallMax,L[k].w+o.wall[k]);for(const k in o.dev)if(L[k].o===i)L[k].d=Math.min(RULE.devMax,L[k].d+1);
@@ -190,8 +184,6 @@ function resolve(G,orders){heroes(G);const ev=[],L=G.lands,T=G.turn,was0=alive(G
   ev.push(e);if(g.h||hd)join(r.win?g.i:d,+k)}
  for(const m of back)if(L[m.f].o===m.i)add(L[m.f].a,m.a);
  G.lords.forEach((l,i)=>{if(l.alive&&!own(G,i).length){l.alive=false;ev.push({c:'fall',i});G.pacts=G.pacts.filter(p=>p.a!==i&&p.b!==i)}});
- /* 셋만 남으면 새 협정은 없고, 남은 협정도 다음 턴이 끝이다 */
- {const n=alive(G);if(was0>=RULE.pactMin&&n<RULE.pactMin&&n>1){const p=G.pacts.filter(p=>p.until>T).length;for(const q of G.pacts)q.until=Math.min(q.until,T+1);ev.push({c:'three',n,p})}}
  /* 영웅은 늘 제가 선 땅의 주인 편이다 */
  if(h.k<0)h.k=h.from??heroSeat(G);delete h.from;h.o=L[h.k].o;
  /* 용병단 경매: 가장 많이 적은 군주가 데려간다. 같으면 땅이 적은 쪽. 진 쪽은 착수금을 잃는다 */
@@ -201,7 +193,7 @@ function resolve(G,orders){heroes(G);const ev=[],L=G.lands,T=G.turn,was0=alive(G
  G.lords.forEach((l,i)=>{if(!l.alive)return;budget(G,i).net.forEach((v,j)=>l.res[j]+=v);const m=l.mind;m.hate=m.hate.map(v=>v*.72);const f=new Set(ev.filter(e=>e.c==='battle'&&e.a===i&&e.d>=0).map(e=>e.d));m.tired=m.tired.map((v,j)=>f.has(j)?v+1:v*.6)});G.lost=G.lost.map(v=>v*.6);
  /* 풍년: 한 곳에 다섯 턴. 주인 없는 땅과 국경에 더 자주 든다 */
  for(const X of L)if(X.b)X.b--;if(!G.over&&T>=G.boomAt&&!L.some(X=>X.b)){const w=L.map((X,k)=>X.castle?0:X.o<0||ADJ[k].some(a=>L[a].o>=0&&L[a].o!==X.o)?3:1);let q=rnd(G)*w.reduce((a,b)=>a+b,0);const k=w.findIndex(v=>(q-=v)<0);if(k>=0){L[k].b=RULE.boom;G.boomAt=T+RULE.boom+2+Math.floor(rnd(G)*3);ev.push({c:'boom',k})}}
- for(const p of G.pacts)if(p.until<=T){ev.push({c:'expire',a:p.a,b:p.b});for(const i of[p.a,p.b])G.lords[i].pactAt=T+1+RULE.pactRest}for(const l of G.lords)if(l.ward&&(l.ward.until<=T||L[l.ward.k].o!==G.lords.indexOf(l)))l.ward=null;G.pacts=G.pacts.filter(p=>p.until>T);
+ for(const p of G.pacts)if(p.until<=T)ev.push({c:'expire',a:p.a,b:p.b});G.pacts=G.pacts.filter(p=>p.until>T);
  G.turn++;G.mercAt??=G.turn+1;if(!G.over&&G.turn>=G.mercAt)G.merc=newMerc(G);G.asked={};G.offers=[];freshen(G);
  /* 싸운 쪽은 상대가 얼마나 남았는지 안다 */
  for(const e of ev)if(e.c==='battle')for(const i of[e.a,e.d])if(i>=0&&L[e.k].o!==i)learn(G,i,e.k);
@@ -211,8 +203,8 @@ const isHu=(G,i)=>!!G.human&&(G.mp?!!G.lords[i].hu:i===0);
 function diplomacy(G,ev){const n=G.lords.length;
  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){if(isHu(G,a)||isHu(G,b))continue;const A=TYPES[G.lords[a].type],B=TYPES[G.lords[b].type];if(!canPact(G,a,b)||rnd(G)>(A.pact+B.pact)*.28)continue;const turns=rnd(G)<.6?3:5,pa=price(G,a,b,turns),pb=price(G,b,a,turns);
   if(Math.max(own(G,a).length,own(G,b).length)>=RULE.win-2||pa+pb>0)continue;const pay=Math.round((pb-pa)/2);if(pay>G.lords[a].res[0]||-pay>G.lords[b].res[0])continue;seal(G,a,b,pay,turns);ev.push({c:'pact',a:pay>=0?a:b,b:pay>=0?b:a,pay:Math.abs(pay),turns})}
- for(let h=0;h<n;h++){if(!isHu(G,h)||!G.lords[h].alive||own(G,h).length>=RULE.win-2||G.turn<(G.lords[h].offAt||0))continue;let got=0;
- for(let i=0;i<n&&got<1;i++){if(isHu(G,i)||!canPact(G,i,h)||rnd(G)>TYPES[G.lords[i].type].pact*.5)continue;if(!own(G,i).some(k=>ADJ[k].some(j=>G.lands[j].o===h)))continue;
-  const turns=rnd(G)<.6?3:5,p=price(G,i,h,turns);if(p>=0){if(p>2){got++;G.lords[h].offAt=G.turn+RULE.offerGap;G.offers.push({i,to:h,pay:Math.max(4,Math.ceil(p*1.15)),turns})}}else{const x=Math.min(G.lords[i].res[0],Math.floor(-p*.8));if(x>=3){got++;G.lords[h].offAt=G.turn+RULE.offerGap;G.offers.push({i,to:h,pay:-x,turns})}}}}}
-const Engine={ver:13,AI,MAP,UNIT,RULE,BANDS,TYPES,ADJ,SEATS,YIELD,Z,tot,raw,mix,guard,wallDef,wallCost,force,add,rnd,hash,GOALS,setGoal,newGame,own,pactOf,pactLimit,pactCount,pactRest,canPact,wardLeft,wardWait,canWard,yieldOf,budget,look,learn,guess,price,answer,seal,blank,orderCost,boltP,canBolt,scorch,mercVal,heroes,heroAt,heroHop,heroCan,stepTo,duel,plan,resolve,alive};
+ for(let h=0;h<n;h++){if(!isHu(G,h)||!G.lords[h].alive||own(G,h).length>=RULE.win-2)continue;let got=0;
+ for(let i=0;i<n&&got<2;i++){if(isHu(G,i)||!canPact(G,i,h)||rnd(G)>TYPES[G.lords[i].type].pact*.5)continue;if(!own(G,i).some(k=>ADJ[k].some(j=>G.lands[j].o===h)))continue;
+  const turns=rnd(G)<.6?3:5,p=price(G,i,h,turns);if(p>=0){if(p>2){got++;G.offers.push({i,to:h,pay:Math.max(4,Math.ceil(p*1.15)),turns})}}else{const x=Math.min(G.lords[i].res[0],Math.floor(-p*.8));if(x>=3){got++;G.offers.push({i,to:h,pay:-x,turns})}}}}}
+const Engine={ver:12,AI,MAP,UNIT,RULE,BANDS,TYPES,ADJ,SEATS,YIELD,Z,tot,raw,mix,guard,wallDef,wallCost,force,add,rnd,hash,GOALS,setGoal,newGame,own,pactOf,pactLimit,pactCount,canPact,yieldOf,budget,look,learn,guess,price,answer,seal,blank,orderCost,boltP,canBolt,scorch,mercVal,heroes,heroAt,heroHop,heroCan,stepTo,duel,plan,resolve,alive};
 if(typeof module!=='undefined')module.exports=Engine;
